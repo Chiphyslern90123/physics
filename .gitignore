@@ -1,0 +1,6 @@
+工作日誌/
+*.docx
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store

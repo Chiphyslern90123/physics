@@ -1,0 +1,40 @@
+name: 自動檢查
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 檢查網站內容
+        id: run
+        run: |
+          set +e
+          node tools/check.js > check.log 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat check.log
+      - name: 開或更新回報單
+        if: steps.run.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "[自動檢查] in:title" --json number --jq '.[0].number')
+          { echo "最新一次上傳的自動檢查沒有通過："; echo; echo '```'; cat check.log; echo '```'; } > body.md
+          if [ -n "$num" ]; then gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body-file body.md
+          else gh issue create --repo "$GITHUB_REPOSITORY" --title "[自動檢查] 上傳的網站內容有錯誤" --body-file body.md; fi
+          exit 1
+      - name: 檢查通過就關閉回報單
+        if: steps.run.outputs.code == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "[自動檢查] in:title" --json number --jq '.[].number'); do
+            gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "檢查已通過，自動關閉。"
+          done

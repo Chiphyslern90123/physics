@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>高中物理學習平台</title>
+  <meta name="description" content="高中物理講義、考卷、教學影片與線上練習">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="bar">
+      <a class="brand" href="#/">高中物理學習平台</a>
+      <form class="search" id="search-form" role="search">
+        <input id="search-input" type="search" placeholder="搜尋講義、考卷、影片" aria-label="搜尋">
+      </form>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="主選單">
+      <a href="#/" data-tab="home">首頁</a>
+      <a href="#/courses" data-tab="courses">線上課程</a>
+      <a href="#/resources" data-tab="resources">學習資源</a>
+      <a href="#/books" data-tab="books">升學用書</a>
+      <a href="#/teachers" data-tab="teachers">師資介紹</a>
+      <a href="#/contact" data-tab="contact">聯絡我們</a>
+    </nav>
+  </header>
+
+  <main id="app" class="wrap" tabindex="-1"></main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span id="footer-name">高中物理學習平台</span>
+      <a id="footer-report" href="#/contact">回報網站問題</a>
+    </div>
+  </footer>
+
+  <script src="content.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
