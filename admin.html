@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>管理後台｜高中物理學習平台</title>
+  <style>
+    :root { --blue: #1f5fbf; --ink: #1d2433; --muted: #6b7385; --line: #dfe3ea; --bg: #f5f7fb; --red: #c0392b; --green: #1e8449; --amber: #b9770e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif; color: var(--ink); background: var(--bg); }
+    header { background: #fff; border-bottom: 1px solid var(--line); }
+    header .in { max-width: 1100px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 16px; }
+    header b { font-size: 17px; }
+    header a, header button { margin-left: auto; color: var(--muted); font-size: 14px; background: none; border: 0; cursor: pointer; text-decoration: none; }
+    header button { margin-left: 12px; }
+    main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; margin-bottom: 16px; }
+    .narrow { max-width: 560px; margin: 40px auto; }
+    h2 { margin: 0 0 12px; font-size: 19px; }
+    .atabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; flex-wrap: wrap; }
+    .atabs a { padding: 8px 14px; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
+    .atabs a.on { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
+    .bar { display: flex; gap: 10px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+    .bar input[type=search] { flex: 1; min-width: 180px; }
+    .btn { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 7px 14px; font: inherit; cursor: pointer; color: var(--ink); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.sm { padding: 3px 10px; font-size: 13px; }
+    .btn:disabled { opacity: .6; cursor: wait; }
+    input, select, textarea { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fff; width: 100%; }
+    input[type=checkbox] { width: auto; margin-right: 6px; }
+    textarea { resize: vertical; }
+    label { display: block; margin-bottom: 10px; color: var(--muted); font-size: 14px; }
+    label > input, label > select, label > textarea { margin-top: 4px; color: var(--ink); }
+    label .muted { margin-left: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; }
+    .grid .wide { grid-column: 1 / -1; }
+    fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 14px; padding: 10px 14px 4px; }
+    legend { padding: 0 6px; font-weight: 600; color: var(--ink); }
+    .ck { display: inline-flex; align-items: center; margin: 0 14px 6px 0; color: var(--ink); }
+    .chgroup { margin-bottom: 8px; }
+    .chgroup b { display: block; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+    table.list { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .list th, .list td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-size: 14px; }
+    .list th { background: #fafbfd; color: var(--muted); font-weight: 600; }
+    .list tr.dim td { color: var(--muted); }
+    .list .acts { white-space: nowrap; }
+    .list .acts .btn + .btn { margin-left: 6px; }
+    .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; }
+    .tag.on { background: #e8f6ee; color: var(--green); }
+    .tag.off { background: #eef0f4; color: var(--muted); }
+    .tag.warn { background: #fdf2e0; color: var(--amber); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .err { color: var(--red); }
+    .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+    .flash.ok { background: #e8f6ee; color: var(--green); }
+    .flash.err { background: #fdecea; color: var(--red); }
+    .flash.info { background: #e8f0fc; color: var(--blue); }
+    details { margin-top: 10px; color: var(--muted); }
+    details ol { padding-left: 20px; }
+    #login { display: flex; gap: 8px; }
+    @media (max-width: 700px) {
+      .list thead { display: none; }
+      .list tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
+      .list td { display: block; border: 0; padding: 2px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="in"><b>管理後台</b><a href="./" target="_blank">打開網站 ↗</a><button id="logout" type="button">登出</button></div></header>
+  <main>
+    <div id="flash" class="flash" hidden></div>
+    <div id="admin"></div>
+  </main>
+  <script src="content.js"></script>
+  <script src="assets/admin.js"></script>
+</body>
+</html>

@@ -59,8 +59,16 @@ function checkFile(p, where) {
   if ((it.type === "exam" || it.type === "practice") && it.file && !it.answer) warn(`${where}：沒有詳解`);
   if (it.type === "exam" && !(it.exam && ["段考", "學測", "分科"].includes(it.exam.kind))) err(`${where}：考卷要有 exam.kind（段考、學測或分科）`);
   if (it.type === "mock" && !(it.mock && ["學測", "分科"].includes(it.mock.kind))) err(`${where}：模考要有 mock.kind（學測或分科）`);
-  checkFile(it.file, where);
-  checkFile(it.answer, where);
+  if (it.hidden) {
+    // 隱藏中的資料：檔案可以還沒上傳，有上傳就照樣檢查
+    [it.file, it.answer].forEach((p) => {
+      if (p && !/^https?:\/\//.test(p) && !fs.existsSync(path.join(root, p))) { listed.add(p); warn(`${where}（隱藏中）：檔案 ${p} 還沒上傳`); }
+      else checkFile(p, where);
+    });
+  } else {
+    checkFile(it.file, where);
+    checkFile(it.answer, where);
+  }
 });
 (SITE.books || []).forEach((b, i) => { checkFile(b.cover, `升學用書第 ${i + 1} 本`); checkFile(b.preview, `升學用書第 ${i + 1} 本`); });
 (SITE.teachers || []).forEach((t, i) => checkFile(t.photo, `師資第 ${i + 1} 位`));

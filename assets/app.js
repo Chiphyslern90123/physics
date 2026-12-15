@@ -3,7 +3,7 @@
   "use strict";
 
   var S = window.SITE || {};
-  var ITEMS = (S.items || []).slice();
+  var ITEMS = (S.items || []).filter(function (it) { return !it.hidden; });  // hidden: true 的不顯示
   var BASIC = S.basicChapters || {};
   var CH = S.chapters || {};
   var ELECTIVES = S.electives || [];
