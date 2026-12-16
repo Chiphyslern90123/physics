@@ -1,0 +1,196 @@
+# -*- coding: utf-8 -*-
+"""題庫 → 網站「臨時出題」題目檔（data/questions.json）
+
+用法：
+  python tools/export_questions.py --bank "D:\\Claude的書櫃\\物理題庫" --papers 115上文華高中二1 [其他試卷代碼…]
+
+規則：
+- 只匯出段考題庫總索引裡「整卷每題都已確認」的試卷；有一題不是「已確認」就整卷略過。
+- 只匯出單選、多選題（非選、填充先不放）。
+- 「核對紀錄」那段是內部紀錄，不會匯出。
+- 流體力學（章節 99）只備存，不匯出。
+- 附圖複製到 data/img/<試卷代碼>/。
+- 題目檔會整份重新產生；沒列在 --papers 的試卷不會留在題目檔裡。
+"""
+import argparse, html, json, os, re, shutil, sys
+
+FW = "ＡＢＣＤＥ"
+LETTER = {c: "ABCDE"[i] for i, c in enumerate(FW)}
+SITE = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+
+def md_inline(s):
+    """題庫 markdown（一段）→ 安全的 HTML；$…$ 公式原樣保留給 KaTeX。"""
+    s = html.escape(s, quote=False)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    s = s.replace("&lt;u&gt;", "<u>").replace("&lt;/u&gt;", "</u>")
+    return s
+
+
+def md_block(s):
+    paras = [p.strip() for p in re.split(r"\n\s*\n", s.strip()) if p.strip()]
+    return "".join("<p>" + md_inline(p).replace("\n", "<br>") + "</p>" for p in paras)
+
+
+def take_images(s, qdir, paper, out_img_dir, copied):
+    """抽出 ![](路徑)，複製圖檔，回傳（去掉圖的文字, 網站上的圖路徑清單）"""
+    urls = []
+    def rep(m):
+        src = os.path.normpath(os.path.join(qdir, m.group(1)))
+        name = os.path.basename(src)
+        dst_rel = "data/img/%s/%s" % (paper, name)
+        if src not in copied:
+            if not os.path.exists(src):
+                raise FileNotFoundError("找不到附圖 " + src)
+            os.makedirs(out_img_dir, exist_ok=True)
+            shutil.copy2(src, os.path.join(out_img_dir, name))
+            copied.add(src)
+        urls.append(dst_rel)
+        return ""
+    return re.sub(r"!\[[^\]]*\]\(([^)]+)\)", rep, s), urls
+
+
+def section(s, name):
+    m = re.search(r"^## " + name + r"\s*\n(.*?)(?=^## |\Z)", s, re.S | re.M)
+    return m.group(1).strip() if m else ""
+
+
+def parse_meta(s):
+    m = re.search(r"^> (.+)$", s, re.M)
+    meta = {}
+    for part in (m.group(1).split("｜") if m else []):
+        if "：" in part:
+            k, v = part.split("：", 1)
+            meta[k.strip()] = v.strip()
+    return meta
+
+
+def parse_paper_code(code):
+    m = re.match(r"^(\d{2,3})([上下])(.+?)([一二三])(\d)$", code)
+    if not m:
+        return {}
+    return {"year": int(m.group(1)), "term": m.group(2), "school": m.group(3),
+            "grade": "高" + m.group(4), "no": int(m.group(5))}
+
+
+def split_options(q):
+    """回傳（題幹文字, 選項清單, 選項後的單位說明）"""
+    lines = q.split("\n")
+    idx = [i for i, l in enumerate(lines) if l.startswith("(Ａ)")]
+    if not idx:
+        return q, [], ""
+    i0 = idx[0]
+    stem = "\n".join(lines[:i0])
+    rest = "\n".join(lines[i0:]).strip()
+    unit = ""
+    m = re.search(r"[　\s]+\(([^)ＡＢＣＤＥ]{1,12})\)\s*$", rest)
+    if m:
+        unit, rest = m.group(1), rest[:m.start()]
+    parts = re.split(r"\(([ＡＢＣＤＥ])\)", rest)
+    opts = [p.strip().strip("　").strip() for p in parts[2::2]]
+    return stem, opts, unit
+
+
+def convert(path, paper, out_img_dir, copied):
+    s = open(path, encoding="utf-8").read()
+    qid = os.path.splitext(os.path.basename(path))[0]
+    meta = parse_meta(s)
+    kind = meta.get("題型", "")
+    if kind not in ("單選", "多選"):
+        return None, "題型「%s」先不匯出" % kind
+    if meta.get("主章節", "").startswith("99"):
+        return None, "流體力學只備存，不匯出"
+    q = section(s, "題目")
+    ans_raw = section(s, "答案")
+    sol = section(s, "解析")
+    qdir = os.path.dirname(path)
+
+    group = ""
+    if "**題組題幹**" in q:
+        g, _, q = q.partition("---")
+        group = g.replace("**題組題幹**", "").strip()
+    src = ""
+    m = re.search(r"【([^】]+)】", q)
+    if m:
+        src = m.group(1)
+        q = q.replace(m.group(0), "")
+    group, gimgs = take_images(group, qdir, paper, out_img_dir, copied)
+    q, qimgs = take_images(q, qdir, paper, out_img_dir, copied)
+    stem, opts, unit = split_options(q)
+    answer = [LETTER[c] for c in re.findall(r"\(([ＡＢＣＤＥ])\)", ans_raw)]
+    if not answer:
+        return None, "答案讀不到：" + ans_raw
+    sol, simgs = take_images(sol, qdir, paper, out_img_dir, copied)
+    sol = re.sub(r"^解析[：:]\s*", "", sol)
+
+    chapters = [meta.get("主章節", "")[:2]]
+    sub = meta.get("次章節", "無")
+    if sub and sub != "無" and re.match(r"^\d\d ", sub):
+        chapters.append(sub[:2])
+    lv = re.search(r"第(\d)級", meta.get("難度", ""))
+
+    item = {
+        "id": qid,
+        "exam": "段考",
+        "paper": paper,
+        "type": kind,
+        "chapters": chapters,
+        "level": int(lv.group(1)) if lv else None,
+        "group": md_block(group) if group else "",
+        "groupImages": gimgs,
+        "stem": md_block(stem),
+        "images": qimgs,
+        "options": [md_inline(o) for o in opts],
+        "optionCount": len(opts) or 5,
+        "unit": md_inline(unit) if unit else "",
+        "answer": answer,
+        "solution": md_block(sol) + "".join('<img src="%s" alt="解析附圖">' % u for u in simgs),
+        "source": src,
+        "concept": meta.get("關鍵概念", ""),
+    }
+    item.update({k: v for k, v in parse_paper_code(paper).items() if k in ("school", "year", "term", "grade")})
+    return {k: v for k, v in item.items() if v not in ("", [], None)}, None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bank", required=True, help="物理題庫資料夾")
+    ap.add_argument("--papers", nargs="+", required=True, help="要匯出的試卷代碼")
+    ap.add_argument("--site", default=SITE, help="網站資料夾（預設：這支程式的上一層）")
+    a = ap.parse_args()
+
+    idx_path = os.path.join(a.bank, "段考題庫", "總索引.md")
+    rows = open(idx_path, encoding="utf-8").read().split("\n")
+    out, skipped, copied = [], [], set()
+    img_root = os.path.join(a.site, "data", "img")
+    for paper in a.papers:
+        mine = []
+        for r in rows:
+            m = re.search(r"\[(%s-\d+)\]\(<([^>]+)>\)" % re.escape(paper), r)
+            if m:
+                cells = [c.strip() for c in r.strip().strip("|").split("|")]
+                mine.append((m.group(1), m.group(2), cells[-1]))
+        if not mine:
+            print("✗ %s：總索引裡找不到" % paper); continue
+        bad = [i for i, _, st in mine if st != "已確認"]
+        if bad:
+            print("✗ %s：還有 %d 題不是「已確認」，整卷略過（%s…）" % (paper, len(bad), "、".join(bad[:3]))); continue
+        shutil.rmtree(os.path.join(img_root, paper), ignore_errors=True)
+        n = 0
+        for qid, rel, _ in sorted(mine, key=lambda x: int(x[0].rsplit("-", 1)[1])):
+            item, why = convert(os.path.join(a.bank, "段考題庫", rel), paper, os.path.join(img_root, paper), copied)
+            if item:
+                out.append(item); n += 1
+            else:
+                skipped.append("%s：%s" % (qid, why))
+        print("✓ %s：匯出 %d 題" % (paper, n))
+    for s in skipped:
+        print("△ " + s)
+    os.makedirs(os.path.join(a.site, "data"), exist_ok=True)
+    with open(os.path.join(a.site, "data", "questions.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    print("共 %d 題 → data/questions.json" % len(out))
+
+
+if __name__ == "__main__":
+    main()

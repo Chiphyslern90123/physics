@@ -106,6 +106,19 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
 .q.right .result { color: var(--ok); }
 .q.wrong .result { color: var(--bad); }
 .q .solution { margin-top: 8px; background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+.q .stem p, .q .group p { margin: 0 0 6px; display: inline; }
+.q .stem p + p, .q .group p + p { display: block; margin-top: 6px; }
+.q .group { background: var(--bg); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.q .group img, .q > img { display: block; margin: 10px auto; max-height: 320px; }
+.q .opts.row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.q .opts label.letter-only { justify-content: center; }
+.q .hint { color: var(--muted); font-size: .9rem; margin: 6px 0; }
+.q .solution p { margin: 0 0 6px; font-weight: 400; color: var(--ink, inherit); }
+.q .solution img { display: block; margin: 8px auto; max-height: 280px; }
+.q .qno { margin-right: 2px; }
+.quiz-word { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 18px; padding: 12px 16px; background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); }
+.quiz-word label { display: flex; gap: 6px; align-items: center; font-size: .9rem; color: var(--muted); }
+.quiz-word select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
 .score { font-size: 1.2rem; font-weight: 700; margin-top: 16px; }
 
 /* books, teachers */

@@ -97,7 +97,11 @@ if (fs.existsSync(path.join(root, qf))) {
     qs.forEach((q, i) => {
       const w = `${qf} 第 ${i + 1} 題`;
       if (!q.stem) err(`${w}：缺少題目`);
-      if (!Array.isArray(q.options) || q.options.length < 2) err(`${w}：選項不足`);
+      const imgs = [].concat(q.images || [], q.groupImages || [], q.image ? [q.image] : []);
+      // 選項畫在圖裡的題目：沒有文字選項，但要有圖和選項數
+      if (!(Array.isArray(q.options) && q.options.length >= 2) && !(q.optionCount >= 2 && imgs.length)) err(`${w}：選項不足`);
+      imgs.forEach((u) => { if (!fs.existsSync(path.join(root, u))) err(`${w}：找不到附圖 ${u}`); });
+      if (/Claude|核對紀錄|獨立推算|獨立重算/.test(JSON.stringify(q))) err(`${w}：含有內部註記，不能公開`);
       if (!q.answer || !q.answer.length) err(`${w}：缺少答案`);
       (q.chapters || [q.chapter]).filter(Boolean).forEach((c) => { if (!validCh.has(c)) err(`${w}：章節 "${c}" 不存在`); });
     });

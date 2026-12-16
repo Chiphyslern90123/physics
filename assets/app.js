@@ -235,9 +235,9 @@
   function pageQuiz(q) {
     var exam = q.exam || "", ch = q.ch || "";
     var html = crumbs([["學習資源", "#/resources"], ["臨時出題"]]) + "<h1>臨時出題</h1>" +
-      '<p class="lead">從題庫裡已確認的題目隨機抽題，作答後按「對答案」看詳解。題目會跟著題庫定期更新。</p>' +
+      '<p class="lead">從題庫裡已確認的段考與大考題目隨機抽題，作答後按「對答案」看解析。題目會跟著題庫定期更新。</p>' +
       '<form class="quiz-form" id="quiz-form">' +
-      '<label>考試<select name="exam"><option value="">不限</option><option' + (exam === "學測" ? " selected" : "") + '>學測</option><option' + (exam === "分科" ? " selected" : "") + ">分科</option></select></label>" +
+      '<label>考試<select name="exam"><option value="">不限</option>' + ["段考", "學測", "分科"].map(function (k) { return "<option" + (exam === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select></label>" +
       chapterSelect(ch, "quiz-ch").replace('id="quiz-ch"', 'id="quiz-ch" name="ch"') +
       '<label>難度<select name="level"><option value="">不限</option><option value="1">基礎</option><option value="2">中等</option><option value="3">進階</option></select></label>' +
       '<label>題數<select name="n"><option>5</option><option selected>10</option><option>20</option></select></label>' +
@@ -247,6 +247,12 @@
       if (f) f.addEventListener("submit", function (e) { e.preventDefault(); runQuiz(new FormData(f)); });
     });
     return html;
+  }
+  // 公式（$…$）交給 KaTeX 顯示；沒載入時就照原文顯示
+  function typeset(el) {
+    if (window.renderMathInElement) {
+      try { window.renderMathInElement(el, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }], throwOnError: false }); } catch (e) { /* 公式有錯就顯示原文 */ }
+    }
   }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function runQuiz(fd) {
@@ -259,16 +265,48 @@
       });
       if (!pool.length) { out.innerHTML = '<p class="empty">符合條件的題目還不夠，換個章節或難度試試。</p>'; return; }
       var picked = shuffle(pool.slice()).slice(0, n);
+      // 單選在前、多選在後（和段考卷一樣）；同一個題組的題目排在一起
+      var isMulti = function (x) { return x.type ? x.type === "多選" : (Array.isArray(x.answer) && x.answer.length > 1); };
+      picked = picked.filter(function (x) { return !isMulti(x); }).concat(picked.filter(isMulti));
+      var order = [], seen = {};
+      picked.forEach(function (x) {
+        var g = x.group || ("#" + x.id);
+        if (!seen[g]) { seen[g] = []; order.push(seen[g]); }
+        seen[g].push(x);
+      });
+      picked = [].concat.apply([], order);
+      var letters = "ABCDE";
+      function imgs(list) { return (list || []).map(function (u) { return '<img src="' + esc(u) + '" alt="題目附圖" loading="lazy">'; }).join(""); }
       out.innerHTML = picked.map(function (x, i) {
-        var multi = Array.isArray(x.answer) && x.answer.length > 1;
-        var letters = "ABCDE";
-        return '<div class="q" data-i="' + i + '"><p class="stem"><strong>' + (i + 1) + ".</strong> " +
-          (multi ? '<span class="badge">多選</span> ' : "") + (x.stem || "") + "</p>" +
-          (x.image ? '<img src="' + esc(x.image) + '" alt="題目附圖">' : "") +
-          '<div class="opts">' + (x.options || []).map(function (o, j) {
-            return '<label><input type="' + (multi ? "checkbox" : "radio") + '" name="q' + i + '" value="' + letters[j] + '"> (' + letters[j] + ") " + o + "</label>";
-          }).join("") + '</div><div class="result"></div></div>';
-      }).join("") + '<p><button class="btn solid" id="quiz-check">對答案</button></p><div class="score" id="quiz-score"></div>';
+        var multi = x.type ? x.type === "多選" : (Array.isArray(x.answer) && x.answer.length > 1);
+        var opts = x.options && x.options.length ? x.options : null;
+        var n = opts ? opts.length : (x.optionCount || 5);
+        var choices = "";
+        for (var j = 0; j < n; j++) {
+          choices += '<label' + (opts ? "" : ' class="letter-only"') + '><input type="' + (multi ? "checkbox" : "radio") + '" name="q' + i + '" value="' + letters[j] + '"> (' + letters[j] + ")" + (opts ? " " + opts[j] : "") + "</label>";
+        }
+        return '<div class="q" data-i="' + i + '">' +
+          (x.group ? '<div class="group"><span class="badge">題組</span>' + x.group + imgs(x.groupImages) + "</div>" : "") +
+          '<div class="stem"><strong class="qno">' + (i + 1) + ".</strong> " + (multi ? '<span class="badge">多選</span> ' : "") +
+          (x.stem || "") + "</div>" + imgs(x.images || (x.image ? [x.image] : [])) +
+          (opts ? "" : '<p class="hint">選項在上圖中</p>') +
+          '<div class="opts' + (opts ? "" : " row") + '">' + choices + "</div>" +
+          (x.unit ? '<p class="hint">單位：' + x.unit + "</p>" : "") +
+          '<div class="result"></div></div>';
+      }).join("") + '<div class="quiz-word"><b>下載成 Word 考卷</b>' +
+        '<label>紙張<select id="qw-paper"><option>B4</option><option>A4</option></select></label>' +
+        '<label>答案<select id="qw-ans"><option value="full">附答案與解析</option><option value="brief">只附答案</option><option value="none">不附答案</option></select></label>' +
+        '<button class="btn" id="qw-go" type="button">下載 Word</button><span id="qw-msg" class="hint"></span></div>' +
+        '<p><button class="btn solid" id="quiz-check">對答案</button></p><div class="score" id="quiz-score"></div>';
+      document.getElementById("qw-go").onclick = function () {
+        var btn = this, msg = document.getElementById("qw-msg");
+        if (!window.QuizWord || !window.katex) { msg.textContent = "這個瀏覽器無法產生 Word 檔"; return; }
+        btn.disabled = true; msg.textContent = "產生中…";
+        window.QuizWord.download(picked, { paper: document.getElementById("qw-paper").value, answers: document.getElementById("qw-ans").value })
+          .then(function (name) { msg.textContent = "已下載 " + name; })
+          .catch(function (err) { msg.textContent = "產生失敗：" + err.message; })
+          .then(function () { btn.disabled = false; });
+      };
       document.getElementById("quiz-check").onclick = function () {
         var right = 0;
         picked.forEach(function (x, i) {
@@ -278,14 +316,14 @@
           var ok = chosen === ans;
           if (ok) right++;
           box.className = "q " + (ok ? "right" : "wrong");
-          box.querySelector(".result").innerHTML = (ok ? "答對了" : "正確答案：" + esc(ans)) +
+          box.querySelector(".result").innerHTML = (ok ? "答對了" : "正確答案：" + [].concat(x.answer || []).map(function (a) { return "(" + a + ")"; }).join("")) +
             (x.solution ? '<div class="solution">' + x.solution + "</div>" : "") +
             (x.source ? '<div class="meta">出處：' + esc(x.source) + "</div>" : "");
         });
         document.getElementById("quiz-score").textContent = "答對 " + right + " / " + picked.length + " 題";
-        if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([out]);
+        typeset(out);
       };
-      if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([out]);
+      typeset(out);
     }).catch(function () {
       out.innerHTML = '<p class="empty">題庫題目還沒放上網站，之後會由每日上架自動更新。</p>';
     });
