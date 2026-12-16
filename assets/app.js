@@ -276,7 +276,14 @@
       });
       picked = [].concat.apply([], order);
       var letters = "ABCDE";
-      function imgs(list) { return (list || []).map(function (u) { return '<img src="' + esc(u) + '" alt="題目附圖" loading="lazy">'; }).join(""); }
+      function qImgs(x) { return x.images || (x.image ? [x.image] : []); }
+      // 附圖照插圖規範：一般圖靠右浮動（≤ 7.6 × 3.6 cm）、扁長圖（寬高比 ≥ 2）置中（≤ 11 × 4.5 cm）
+      function isWideImg(x, u) { var d = (x.dims || {})[u]; return !!(d && d[0] / d[1] >= 2); }
+      function imgs(x, list, wide) {
+        return (list || []).filter(function (u) { return isWideImg(x, u) === wide; }).map(function (u) {
+          return '<img class="fig ' + (wide ? "wide" : "side") + '" src="' + esc(u) + '" alt="題目附圖" loading="lazy">';
+        }).join("");
+      }
       out.innerHTML = picked.map(function (x, i) {
         var multi = x.type ? x.type === "多選" : (Array.isArray(x.answer) && x.answer.length > 1);
         var opts = x.options && x.options.length ? x.options : null;
@@ -286,9 +293,10 @@
           choices += '<label' + (opts ? "" : ' class="letter-only"') + '><input type="' + (multi ? "checkbox" : "radio") + '" name="q' + i + '" value="' + letters[j] + '"> (' + letters[j] + ")" + (opts ? " " + opts[j] : "") + "</label>";
         }
         return '<div class="q" data-i="' + i + '">' +
-          (x.group ? '<div class="group"><span class="badge">題組</span>' + x.group + imgs(x.groupImages) + "</div>" : "") +
+          (x.group ? '<div class="group">' + imgs(x, x.groupImages, false) + '<span class="badge">題組</span>' + x.group + imgs(x, x.groupImages, true) + "</div>" : "") +
+          imgs(x, qImgs(x), false) +
           '<div class="stem"><strong class="qno">' + (i + 1) + ".</strong> " + (multi ? '<span class="badge">多選</span> ' : "") +
-          (x.stem || "") + "</div>" + imgs(x.images || (x.image ? [x.image] : [])) +
+          (x.stem || "") + "</div>" + imgs(x, qImgs(x), true) +
           (opts ? "" : '<p class="hint">選項在上圖中</p>') +
           '<div class="opts' + (opts ? "" : " row") + '">' + choices + "</div>" +
           (x.unit ? '<p class="hint">單位：' + x.unit + "</p>" : "") +

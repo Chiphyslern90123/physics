@@ -12,11 +12,21 @@
 - 附圖複製到 data/img/<試卷代碼>/。
 - 題目檔會整份重新產生；沒列在 --papers 的試卷不會留在題目檔裡。
 """
-import argparse, html, json, os, re, shutil, sys
+import argparse, html, json, os, re, shutil, struct, sys
 
 FW = "ＡＢＣＤＥ"
 LETTER = {c: "ABCDE"[i] for i, c in enumerate(FW)}
+DIMS = {}   # 圖檔路徑 → [寬, 高]（網頁用來決定靠右浮動或置中）
 SITE = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+
+def png_size(path):
+    """讀 PNG 檔頭的寬高（不需要另外裝套件）"""
+    with open(path, "rb") as f:
+        head = f.read(24)
+    if head[:8] == b"\x89PNG\r\n\x1a\n":
+        return list(struct.unpack(">II", head[16:24]))
+    return None
 
 
 def md_inline(s):
@@ -46,6 +56,9 @@ def take_images(s, qdir, paper, out_img_dir, copied):
             shutil.copy2(src, os.path.join(out_img_dir, name))
             copied.add(src)
         urls.append(dst_rel)
+        sz = png_size(src)
+        if sz:
+            DIMS[dst_rel] = sz
         return ""
     return re.sub(r"!\[[^\]]*\]\(([^)]+)\)", rep, s), urls
 
@@ -147,6 +160,7 @@ def convert(path, paper, out_img_dir, copied):
         "solution": md_block(sol) + "".join('<img src="%s" alt="解析附圖">' % u for u in simgs),
         "source": src,
         "concept": meta.get("關鍵概念", ""),
+        "dims": {u: DIMS[u] for u in gimgs + qimgs + simgs if u in DIMS},
     }
     item.update({k: v for k, v in parse_paper_code(paper).items() if k in ("school", "year", "term", "grade")})
     return {k: v for k, v in item.items() if v not in ("", [], None)}, None
