@@ -119,11 +119,11 @@ window.SITE = {
   /* ---------- 聯絡我們 ----------
      沒有的欄位留空字串就不會顯示。 */
   contact: {
-    email: "",
+    email: "pro90123@gmail.com",
     youtube: "",
-    line: "",
-    phone: "",
-    address: ""
+    line: "pro90123",
+    phone: "(04)751-2707",
+    address: "彰化縣彰化市雲長路96-3號"
   },
 
   // 臨時出題的題目檔（由每日上架排程從題庫匯出）
