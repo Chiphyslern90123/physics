@@ -11,7 +11,7 @@
   };
   // 附圖尺寸照段考整理檔：小圖靠右浮動（高 ≤ 3.6 cm、寬 ≤ 7.6 cm）；扁長圖置中（寬 ≤ 11 cm、高 ≤ 4.5 cm）
   var IMG_DPI = 300, WIDE_RATIO = 2.0;
-  var FLOAT_MAX = { w: 7.6, h: 3.6 }, INLINE_MAX = { w: 11, h: 4.5 }, SOL_MAX = { w: 9, h: 3.6 };
+  var FLOAT_MAX = { w: 7.6, h: 3.6 }, INLINE_MAX = { w: 11, h: 4.5 }, SOL_MAX = { w: 9, h: 3.6 }, OPT_MAX = { w: 3, h: 2.6 };
 
   function x(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
@@ -179,6 +179,7 @@
     else if (opt.indent) ppr += '<w:ind w:left="' + opt.indent + '"/>';
     if (opt.both) ppr += '<w:jc w:val="both"/>';
     if (opt.center) ppr += '<w:jc w:val="center"/>';
+    if (opt.alignTop) ppr += '<w:textAlignment w:val="top"/>';
     return "<w:p><w:pPr>" + ppr + "</w:pPr>" + (runs || "") + "</w:p>";
   }
   function tab() { return "<w:r><w:tab/></w:r>"; }
@@ -228,6 +229,13 @@
     this.body.push(para("<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"" + sz.cx + "\" cy=\"" + sz.cy + "\"/>" +
       '<wp:docPr id="' + id + '" name="附圖' + id + '"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>' +
       graphic(info, id, sz) + "</wp:inline></w:drawing></w:r>", { center: true, keepNext: true }));
+  };
+  // 行內小圖（圖形選項用：五個並排一行）
+  Builder.prototype.inlineRun = function (info, max) {
+    var sz = fit(info, max), id = this.nextId++;
+    return "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"" + sz.cx + "\" cy=\"" + sz.cy + "\"/>" +
+      '<wp:docPr id="' + id + '" name="選項圖' + id + '"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>' +
+      graphic(info, id, sz) + "</wp:inline></w:drawing></w:r>";
   };
   // 靠右浮動、文字繞圖（放在題目那一段裡）
   Builder.prototype.floatRun = function (info) {
@@ -335,6 +343,18 @@
             var src = q.source ? wr(" ") + wr("【" + q.source + "】", { b: true, color: "1F4E79" }) : "";   // 出處標籤：粗體深藍，同段考整理檔
             return B.html(q.stem, { num: true, indent: IND, tail: src, imgs: q.images || (q.image ? [q.image] : []) });
           }).then(function (floatTw) {
+            var oimgs = (q.optionImages || []).filter(Boolean);
+            if (oimgs.length) {
+              // 圖形選項：選項字母用文字，五個並排一行（每張 ≤ 3 × 2.6 cm）
+              return B.loadAll(q.optionImages.map(function (u) { return u || null; }).filter(Boolean)).then(function () {
+                var runs = q.optionImages.map(function (u, k) {
+                  var txt = (q.options && q.options[k]) ? htmlBlocks(q.options[k]).map(function (b) { return b.runs; }).join("") : "";
+                  return (k ? wr("　") : "") + wr("(" + FW["ABCDE"[k]] + ")") + (u ? B.inlineRun(B.mediaBySrc[u], OPT_MAX) : "") + txt;
+                }).join("");
+                B.body.push(para(runs, { indent: IND, alignTop: true }));
+                B.body.push(para(""));
+              });
+            }
             var opts = q.options && q.options.length ? q.options : null;
             var lines = opts ? optionLines(opts, availHalf - Math.ceil((floatTw || 0) / 115)) : [wr("（選項見上圖）")];
             if (q.unit) lines[lines.length - 1] += wr("　　(") + htmlBlocks(q.unit).map(function (b) { return b.runs; }).join("") + wr(")");

@@ -79,11 +79,21 @@ def parse_meta(s):
 
 
 def parse_paper_code(code):
-    m = re.match(r"^(\d{2,3})([上下])(.+?)([一二三])(\d)$", code)
+    m = re.match(r"^(\d{2,3})([上下])(.+?)([一二三])(\d)(.*)$", code)
     if not m:
         return {}
     return {"year": int(m.group(1)), "term": m.group(2), "school": m.group(3),
-            "grade": "高" + m.group(4), "no": int(m.group(5))}
+            "grade": "高" + m.group(4), "no": int(m.group(5)), "part": m.group(6)}
+
+
+def chapter_key(name):
+    """「01 直線運動」→ "01"；高一「Ch3 物體的運動」→ "b3"（網站的基礎物理章節）"""
+    name = (name or "").strip()
+    m = re.match(r"^Ch\s*(\d)", name, re.I)
+    if m:
+        return "b" + m.group(1)
+    m = re.match(r"^(\d\d)\b", name)
+    return m.group(1) if m else ""
 
 
 def split_options(q):
@@ -99,8 +109,18 @@ def split_options(q):
     m = re.search(r"[　\s]+\(([^)ＡＢＣＤＥ]{1,12})\)\s*$", rest)
     if m:
         unit, rest = m.group(1), rest[:m.start()]
-    parts = re.split(r"\(([ＡＢＣＤＥ])\)", rest)
-    opts = [p.strip().strip("　").strip() for p in parts[2::2]]
+    # 選項標記要在行首或全形空白／兩個以上空白之後，且依 Ａ→Ｂ→… 順序；
+    # 這樣選項內文裡的「承 (Ｂ)」不會被誤切成新選項。
+    starts = []
+    pos = 0
+    for c in FW:
+        m = re.compile(r"(?:^|\n|　|\t| {2,})\(" + c + r"\)").search(rest, pos)
+        if not m:
+            break
+        k = rest.index("(" + c + ")", m.start())
+        starts.append(k)
+        pos = k + 3
+    opts = [rest[a + 3:b].strip().strip("　").strip() for a, b in zip(starts, starts[1:] + [len(rest)])]
     return stem, opts, unit
 
 
@@ -128,18 +148,25 @@ def convert(path, paper, out_img_dir, copied):
         src = m.group(1)
         q = q.replace(m.group(0), "")
     group, gimgs = take_images(group, qdir, paper, out_img_dir, copied)
-    q, qimgs = take_images(q, qdir, paper, out_img_dir, copied)
     stem, opts, unit = split_options(q)
+    stem, qimgs = take_images(stem, qdir, paper, out_img_dir, copied)
+    oimgs = []
+    for i, o in enumerate(opts):
+        opts[i], im = take_images(o, qdir, paper, out_img_dir, copied)
+        opts[i] = opts[i].strip()
+        oimgs.append(im[0] if im else "")
     answer = [LETTER[c] for c in re.findall(r"\(([ＡＢＣＤＥ])\)", ans_raw)]
     if not answer:
         return None, "答案讀不到：" + ans_raw
     sol, simgs = take_images(sol, qdir, paper, out_img_dir, copied)
     sol = re.sub(r"^解析[：:]\s*", "", sol)
 
-    chapters = [meta.get("主章節", "")[:2]]
-    sub = meta.get("次章節", "無")
-    if sub and sub != "無" and re.match(r"^\d\d ", sub):
-        chapters.append(sub[:2])
+    chapters = [chapter_key(meta.get("主章節", ""))]
+    for sub in re.split(r"[、,，]", meta.get("次章節", "")):
+        k = chapter_key(sub)
+        if k and k not in chapters:
+            chapters.append(k)
+    chapters = [c for c in chapters if c]
     lv = re.search(r"第(\d)級", meta.get("難度", ""))
 
     item = {
@@ -155,14 +182,15 @@ def convert(path, paper, out_img_dir, copied):
         "images": qimgs,
         "options": [md_inline(o) for o in opts],
         "optionCount": len(opts) or 5,
+        "optionImages": oimgs if any(oimgs) else [],
         "unit": md_inline(unit) if unit else "",
         "answer": answer,
         "solution": md_block(sol) + "".join('<img src="%s" alt="解析附圖">' % u for u in simgs),
         "source": src,
         "concept": meta.get("關鍵概念", ""),
-        "dims": {u: DIMS[u] for u in gimgs + qimgs + simgs if u in DIMS},
+        "dims": {u: DIMS[u] for u in gimgs + qimgs + simgs + [x for x in oimgs if x] if u in DIMS},
     }
-    item.update({k: v for k, v in parse_paper_code(paper).items() if k in ("school", "year", "term", "grade")})
+    item.update({k: v for k, v in parse_paper_code(paper).items() if k in ("school", "year", "term", "grade", "no")})
     return {k: v for k, v in item.items() if v not in ("", [], None)}, None
 
 
@@ -183,15 +211,21 @@ def main():
             m = re.search(r"\[(%s-\d+)\]\(<([^>]+)>\)" % re.escape(paper), r)
             if m:
                 cells = [c.strip() for c in r.strip().strip("|").split("|")]
-                mine.append((m.group(1), m.group(2), cells[-1]))
+                # 欄位：章節｜題目ID｜題型｜…｜確認
+                mine.append((m.group(1), m.group(2), cells[-1], cells[2] if len(cells) > 2 else "", cells[0]))
         if not mine:
             print("✗ %s：總索引裡找不到" % paper); continue
-        bad = [i for i, _, st in mine if st != "已確認"]
+        bad = [x[0] for x in mine if x[2] != "已確認"]
         if bad:
             print("✗ %s：還有 %d 題不是「已確認」，整卷略過（%s…）" % (paper, len(bad), "、".join(bad[:3]))); continue
         shutil.rmtree(os.path.join(img_root, paper), ignore_errors=True)
         n = 0
-        for qid, rel, _ in sorted(mine, key=lambda x: int(x[0].rsplit("-", 1)[1])):
+        for qid, rel, _, kind, ch in sorted(mine, key=lambda x: int(x[0].rsplit("-", 1)[1])):
+            # 先用總索引欄位篩掉，不必開檔
+            if kind not in ("單選", "多選"):
+                skipped.append("%s：題型「%s」先不匯出" % (qid, kind)); continue
+            if ch.startswith("99"):
+                skipped.append("%s：流體力學只備存，不匯出" % qid); continue
             item, why = convert(os.path.join(a.bank, "段考題庫", rel), paper, os.path.join(img_root, paper), copied)
             if item:
                 out.append(item); n += 1

@@ -159,7 +159,6 @@
     var videos = of(["video"]);
     var idx = c.chapters.indexOf(k);
     var prev = idx > 0 ? c.chapters[idx - 1] : null, next = idx < c.chapters.length - 1 ? c.chapters[idx + 1] : null;
-    var quizExam = cid === "ast" || ELECTIVES.some(function (e) { return e.key === cid; }) ? "分科" : "學測";
 
     return crumbs([["線上課程", "#/courses"], [c.title, "#/courses/" + cid], [chName(k)]]) +
       "<h1>" + esc(chName(k)) + "</h1>" +
@@ -172,7 +171,7 @@
       '<section class="block"><h2>講義</h2>' + itemList(of(["handout"]), "本章講義準備中。") + "</section>" +
       '<section class="block"><h2>練習題</h2>' + itemList(of(["practice", "exam", "mock"]), "本章練習題準備中。") + "</section>" +
       '<section class="block"><h2>章末測驗</h2>' + (QUIZ
-        ? (of(["test"]).length ? itemList(of(["test"])) : "") + '<p><a class="btn solid" href="#/resources/quiz?exam=' + enc(quizExam) + "&ch=" + enc(k) + '">用題庫隨機出一份本章測驗</a></p>'
+        ? (of(["test"]).length ? itemList(of(["test"])) : "") + '<p><a class="btn solid" href="#/resources/quiz?ch=' + enc(k) + '">用題庫隨機出一份本章測驗</a></p>'
         : itemList(of(["test"]), "本章章末測驗準備中。")) + "</section>" +
       '<div class="actions">' + (prev ? '<a class="btn" href="#/courses/' + cid + "/" + prev + '">← ' + esc(chName(prev)) + "</a>" : "") +
       (next ? '<a class="btn" href="#/courses/' + cid + "/" + next + '">' + esc(chName(next)) + " →</a>" : "") + "</div>";
@@ -191,7 +190,7 @@
     return "<h1>學習資源</h1><p class=\"lead\">每一區都可以依章節篩選。</p><div class=\"grid\">" +
       '<a class="card" href="#/resources/exams"><strong>考卷</strong><div class="sub">各校段考、歷屆學測、歷屆分科</div></a>' +
       '<a class="card" href="#/resources/mock"><strong>模考</strong><div class="sub">依考試別和年度分類</div></a>' +
-      (QUIZ ? '<a class="card" href="#/resources/quiz"><strong>臨時出題</strong><div class="sub">選章節和難度，線上作答、對答案</div></a>' : "") + "</div>";
+      (QUIZ ? '<a class="card" href="#/resources/quiz"><strong>臨時出題</strong><div class="sub">各校段考題庫隨機出題，可選學校、學年度、章節</div></a>' : "") + "</div>";
   }
   function grouped(list, keyFn, order) {
     var g = {};
@@ -236,20 +235,47 @@
       .then(function (d) { QCACHE = Array.isArray(d) ? d : (d.questions || []); return QCACHE; });
   }
   function pageQuiz(q) {
-    var exam = q.exam || "", ch = q.ch || "";
+    var ch = q.ch || "";
     var html = crumbs([["學習資源", "#/resources"], ["臨時出題"]]) + "<h1>臨時出題</h1>" +
-      '<p class="lead">從題庫裡已確認的段考與大考題目隨機抽題，作答後按「對答案」看解析。題目會跟著題庫定期更新。</p>' +
+      '<p class="lead">從各校段考題庫（整份卷子都已校對過的題目）隨機抽題，可以依學校、學年度、章節篩選。線上作答後按「對答案」看詳解，也可以下載成 Word 考卷。</p>' +
       '<form class="quiz-form" id="quiz-form">' +
-      '<label>考試<select name="exam"><option value="">不限</option>' + ["段考", "學測", "分科"].map(function (k) { return "<option" + (exam === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select></label>" +
+      '<label>學校<select name="school" id="quiz-school"><option value="">全部學校</option></select></label>' +
+      '<label>學年度<select name="year" id="quiz-year"><option value="">全部學年度</option></select></label>' +
       chapterSelect(ch, "quiz-ch").replace('id="quiz-ch"', 'id="quiz-ch" name="ch"') +
       '<label>難度<select name="level"><option value="">不限</option><option value="1">基礎</option><option value="2">中等</option><option value="3">進階</option></select></label>' +
-      '<label>題數<select name="n"><option>5</option><option selected>10</option><option>20</option></select></label>' +
-      '<button class="btn solid" type="submit">出題</button></form><div id="quiz-out"></div>';
+      '<label>題數<select name="n"><option>5</option><option selected>10</option><option>20</option><option>30</option></select></label>' +
+      '<button class="btn solid" type="submit">出題</button></form><p class="hint" id="quiz-count"></p><div id="quiz-out"></div>';
     setTimeout(function () {
       var f = document.getElementById("quiz-form");
-      if (f) f.addEventListener("submit", function (e) { e.preventDefault(); runQuiz(new FormData(f)); });
+      if (!f) return;
+      f.addEventListener("submit", function (e) { e.preventDefault(); runQuiz(new FormData(f)); });
+      // 學校、學年度選單依題庫內容產生；每次改條件就顯示符合的題數
+      loadQuestions().then(function (all) {
+        var uniq = function (key) { var o = {}; all.forEach(function (x) { if (x[key]) o[x[key]] = 1; }); return Object.keys(o); };
+        var sc = document.getElementById("quiz-school"), yr = document.getElementById("quiz-year");
+        if (!sc || !yr) return;
+        uniq("school").sort(function (a, b) { return a.localeCompare(b, "zh-Hant"); }).forEach(function (k) {
+          sc.insertAdjacentHTML("beforeend", '<option value="' + esc(k) + '"' + (q.school === k ? " selected" : "") + ">" + esc(k) + "</option>");
+        });
+        uniq("year").sort(function (a, b) { return b - a; }).forEach(function (k) {
+          yr.insertAdjacentHTML("beforeend", '<option value="' + esc(k) + '"' + (q.year === k ? " selected" : "") + ">" + esc(k) + " 學年度</option>");
+        });
+        var count = function () {
+          var c = document.getElementById("quiz-count");
+          if (c) c.textContent = "符合條件的題目：" + quizPool(all, new FormData(f)).length + " 題";
+        };
+        f.addEventListener("change", count);
+        count();
+      }).catch(function () {});
     });
     return html;
+  }
+  function quizPool(all, fd) {
+    var school = fd.get("school"), year = fd.get("year"), ch = fd.get("ch"), lv = fd.get("level"), exam = fd.get("exam");
+    return all.filter(function (x) {
+      return (!exam || x.exam === exam) && (!school || x.school === school) && (!year || String(x.year) === year) &&
+        (!ch || (x.chapters || [x.chapter]).indexOf(ch) >= 0) && (!lv || String(x.level) === lv);
+    });
   }
   // 公式（$…$）交給 KaTeX 顯示；沒載入時就照原文顯示
   function typeset(el) {
@@ -262,11 +288,9 @@
     var out = document.getElementById("quiz-out");
     out.innerHTML = '<p class="empty">出題中…</p>';
     loadQuestions().then(function (all) {
-      var exam = fd.get("exam"), ch = fd.get("ch"), lv = fd.get("level"), n = +fd.get("n") || 10;
-      var pool = all.filter(function (x) {
-        return (!exam || x.exam === exam) && (!ch || (x.chapters || [x.chapter]).indexOf(ch) >= 0) && (!lv || String(x.level) === lv);
-      });
-      if (!pool.length) { out.innerHTML = '<p class="empty">符合條件的題目還不夠，換個章節或難度試試。</p>'; return; }
+      var n = +fd.get("n") || 10;
+      var pool = quizPool(all, fd);
+      if (!pool.length) { out.innerHTML = '<p class="empty">沒有符合條件的題目，換個學校、學年度或章節試試。</p>'; return; }
       var picked = shuffle(pool.slice()).slice(0, n);
       // 單選在前、多選在後（和段考卷一樣）；同一個題組的題目排在一起
       var isMulti = function (x) { return x.type ? x.type === "多選" : (Array.isArray(x.answer) && x.answer.length > 1); };
@@ -290,18 +314,21 @@
       out.innerHTML = picked.map(function (x, i) {
         var multi = x.type ? x.type === "多選" : (Array.isArray(x.answer) && x.answer.length > 1);
         var opts = x.options && x.options.length ? x.options : null;
+        var oimg = x.optionImages || [];
         var n = opts ? opts.length : (x.optionCount || 5);
         var choices = "";
         for (var j = 0; j < n; j++) {
-          choices += '<label' + (opts ? "" : ' class="letter-only"') + '><input type="' + (multi ? "checkbox" : "radio") + '" name="q' + i + '" value="' + letters[j] + '"> (' + letters[j] + ")" + (opts ? " " + opts[j] : "") + "</label>";
+          choices += '<label' + (opts ? "" : ' class="letter-only"') + '><input type="' + (multi ? "checkbox" : "radio") + '" name="q' + i + '" value="' + letters[j] + '"> (' + letters[j] + ")" +
+            (oimg[j] ? ' <img class="opt-img" src="' + esc(oimg[j]) + '" alt="選項 ' + letters[j] + ' 的圖" loading="lazy">' : "") +
+            (opts && opts[j] ? " " + opts[j] : "") + "</label>";
         }
         return '<div class="q" data-i="' + i + '">' +
           (x.group ? '<div class="group">' + imgs(x, x.groupImages, false) + '<span class="badge">題組</span>' + x.group + imgs(x, x.groupImages, true) + "</div>" : "") +
           imgs(x, qImgs(x), false) +
           '<div class="stem"><strong class="qno">' + (i + 1) + ".</strong> " + (multi ? '<span class="badge">多選</span> ' : "") +
           (x.stem || "") + "</div>" + imgs(x, qImgs(x), true) +
-          (opts ? "" : '<p class="hint">選項在上圖中</p>') +
-          '<div class="opts' + (opts ? "" : " row") + '">' + choices + "</div>" +
+          (opts || oimg.length ? "" : '<p class="hint">選項在上圖中</p>') +
+          '<div class="opts' + (opts ? "" : " row") + (oimg.length ? " img-opts" : "") + '">' + choices + "</div>" +
           (x.unit ? '<p class="hint">單位：' + x.unit + "</p>" : "") +
           '<div class="result"></div></div>';
       }).join("") + '<div class="quiz-word"><b>下載成 Word 考卷</b>' +

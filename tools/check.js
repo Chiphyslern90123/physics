@@ -100,7 +100,7 @@ if (fs.existsSync(path.join(root, qf))) {
     qs.forEach((q, i) => {
       const w = `${qf} 第 ${i + 1} 題`;
       if (!q.stem) err(`${w}：缺少題目`);
-      const imgs = [].concat(q.images || [], q.groupImages || [], q.image ? [q.image] : []);
+      const imgs = [].concat(q.images || [], q.groupImages || [], (q.optionImages || []).filter(Boolean), q.image ? [q.image] : []);
       // 選項畫在圖裡的題目：沒有文字選項，但要有圖和選項數
       if (!(Array.isArray(q.options) && q.options.length >= 2) && !(q.optionCount >= 2 && imgs.length)) err(`${w}：選項不足`);
       imgs.forEach((u) => { if (!fs.existsSync(path.join(root, u))) err(`${w}：找不到附圖 ${u}`); });

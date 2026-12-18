@@ -11,7 +11,7 @@ window.SITE = {
   name: "Howard物理學習平台",
   intro: "跟著學校進度學物理，考前用總複習、歷屆試題和模考衝刺。",
   // 功能開關：quiz（臨時出題）true＝上架、false＝下架
-  features: { quiz: false },
+  features: { quiz: true },
 
   // 點閱次數：Google Analytics 評估 ID（G-…）；空字串＝不記錄。數字由 GitHub 排程每 6 小時更新到 data/views.json
   analytics: { ga4: "" },
