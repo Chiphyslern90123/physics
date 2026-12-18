@@ -1,8 +1,10 @@
-/* 高中物理學習平台：網站程式。內容請改 content.js，不用改這個檔。 */
+/* Howard物理學習平台：網站程式。內容請改 content.js，不用改這個檔。 */
 (function () {
   "use strict";
 
   var S = window.SITE || {};
+  // 功能開關：content.js 的 features（例如 quiz: false 就把臨時出題下架）
+  var QUIZ = !(S.features && S.features.quiz === false);
   var ITEMS = (S.items || []).filter(function (it) { return !it.hidden; });  // hidden: true 的不顯示
   var BASIC = S.basicChapters || {};
   var CH = S.chapters || {};
@@ -93,9 +95,9 @@
     var latest = ITEMS.slice().sort(byDateDesc).slice(0, 6);
     var ann = S.announcements || [];
     var fv = (S.featuredVideos || []).slice(0, 4);
-    return '<section class="hero"><h1>' + esc(S.name || "高中物理學習平台") + "</h1><p>" + esc(S.intro || "") + "</p>" +
+    return '<section class="hero"><h1>' + esc(S.name || "Howard物理學習平台") + "</h1><p>" + esc(S.intro || "") + "</p>" +
       '<div class="hero-btns"><a href="#/courses"><strong>線上課程 →</strong><span>進度課程・複習課程，每章有重點、影片、講義和練習</span></a>' +
-      '<a href="#/resources"><strong>學習資源 →</strong><span>段考、歷屆試題、模考，還有線上臨時出題</span></a></div></section>' +
+      '<a href="#/resources"><strong>學習資源 →</strong><span>段考、歷屆試題、模考' + (QUIZ ? "，還有線上臨時出題" : "") + "</span></a></div></section>" +
       "<h2>最新上架</h2>" + itemList(latest, "還沒有上架的資料。") +
       "<h2>公告</h2>" + (ann.length
         ? '<ul class="notice">' + ann.map(function (a) { return "<li><time>" + esc(a.date) + "</time>" + esc(a.text) + "</li>"; }).join("") + "</ul>"
@@ -169,8 +171,9 @@
         : '<p class="empty">本章影片準備中。</p>') + "</section>" +
       '<section class="block"><h2>講義</h2>' + itemList(of(["handout"]), "本章講義準備中。") + "</section>" +
       '<section class="block"><h2>練習題</h2>' + itemList(of(["practice", "exam", "mock"]), "本章練習題準備中。") + "</section>" +
-      '<section class="block"><h2>章末測驗</h2>' + (of(["test"]).length ? itemList(of(["test"])) : "") +
-      '<p><a class="btn solid" href="#/resources/quiz?exam=' + enc(quizExam) + "&ch=" + enc(k) + '">用題庫隨機出一份本章測驗</a></p></section>' +
+      '<section class="block"><h2>章末測驗</h2>' + (QUIZ
+        ? (of(["test"]).length ? itemList(of(["test"])) : "") + '<p><a class="btn solid" href="#/resources/quiz?exam=' + enc(quizExam) + "&ch=" + enc(k) + '">用題庫隨機出一份本章測驗</a></p>'
+        : itemList(of(["test"]), "本章章末測驗準備中。")) + "</section>" +
       '<div class="actions">' + (prev ? '<a class="btn" href="#/courses/' + cid + "/" + prev + '">← ' + esc(chName(prev)) + "</a>" : "") +
       (next ? '<a class="btn" href="#/courses/' + cid + "/" + next + '">' + esc(chName(next)) + " →</a>" : "") + "</div>";
   }
@@ -188,7 +191,7 @@
     return "<h1>學習資源</h1><p class=\"lead\">每一區都可以依章節篩選。</p><div class=\"grid\">" +
       '<a class="card" href="#/resources/exams"><strong>考卷</strong><div class="sub">各校段考、歷屆學測、歷屆分科</div></a>' +
       '<a class="card" href="#/resources/mock"><strong>模考</strong><div class="sub">依考試別和年度分類</div></a>' +
-      '<a class="card" href="#/resources/quiz"><strong>臨時出題</strong><div class="sub">選章節和難度，線上作答、對答案</div></a></div>';
+      (QUIZ ? '<a class="card" href="#/resources/quiz"><strong>臨時出題</strong><div class="sub">選章節和難度，線上作答、對答案</div></a>' : "") + "</div>";
   }
   function grouped(list, keyFn, order) {
     var g = {};
@@ -378,6 +381,7 @@
     }).sort(byDateDesc);
     return "<h1>搜尋：" + esc(q.q || "") + "</h1>" + itemList(res, term ? "找不到符合的資料。" : "請輸入關鍵字。");
   }
+  function pageQuizOff() { return crumbs([["學習資源", "#/resources"], ["臨時出題"]]) + '<h1>臨時出題</h1><p class="empty">臨時出題功能暫停中。</p><p><a class="btn" href="#/resources">回學習資源</a></p>'; }
   function pageNotFound() { return '<h1>找不到這一頁</h1><p><a href="#/">回首頁</a></p>'; }
 
   /* ---------- router ---------- */
@@ -395,7 +399,7 @@
     if (!p.length) html = pageHome();
     else if (p[0] === "courses") html = p.length === 1 ? pageCourses() : p.length === 2 ? pageCourse(p[1]) : pageChapter(p[1], p[2]);
     else if (p[0] === "resources") {
-      html = !p[1] ? pageResources() : p[1] === "exams" ? pageExams(r.q) : p[1] === "mock" ? pageMock(r.q) : p[1] === "quiz" ? pageQuiz(r.q) : pageNotFound();
+      html = !p[1] ? pageResources() : p[1] === "exams" ? pageExams(r.q) : p[1] === "mock" ? pageMock(r.q) : p[1] === "quiz" ? (QUIZ ? pageQuiz(r.q) : pageQuizOff()) : pageNotFound();
     }
     else if (p[0] === "books") html = pageBooks();
     else if (p[0] === "teachers") html = pageTeachers();
@@ -409,7 +413,7 @@
       var cur = parse(); cur.q.ch = f.value;
       location.hash = "#/" + cur.parts.join("/") + "?" + Object.keys(cur.q).filter(function (k) { return cur.q[k]; }).map(function (k) { return enc(k) + "=" + enc(cur.q[k]); }).join("&");
     });
-    document.title = (p.length ? (document.querySelector("#app h1") || {}).textContent + "｜" : "") + (S.name || "高中物理學習平台");
+    document.title = (p.length ? (document.querySelector("#app h1") || {}).textContent + "｜" : "") + (S.name || "Howard物理學習平台");
     window.scrollTo(0, 0);
   }
 

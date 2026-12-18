@@ -311,7 +311,7 @@
     var title = o.title || "臨時出卷";
     B.body.push(para(wr(title, { b: true, sz: 32 }), { center: true }));
     B.body.push(para(wr("班級：＿＿＿＿　座號：＿＿＿＿　姓名：＿＿＿＿＿＿＿＿　得分：＿＿＿＿"), { center: true, before: 60 }));
-    B.body.push(para(wr("※ 若題目未另敘述，則視同可忽略空氣阻力（若題目有提到，則以該題敘述為主）；題目取自高中物理學習平台題庫，出處標於各題題末。"), { center: true }));
+    B.body.push(para(wr("※ 若題目未另敘述，則視同可忽略空氣阻力（若題目有提到，則以該題敘述為主）；題目取自Howard物理學習平台題庫，出處標於各題題末。"), { center: true }));
     B.body.push(para(""));
 
     var availHalf = Math.floor((B.textW - IND) / 115);   // 11 pt 微軟正黑體（字距 +0.3 pt）半形字約 115 twip
@@ -409,7 +409,7 @@
       '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>';
     var core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
-      "<dc:title>臨時出卷</dc:title><dc:creator>高中物理學習平台</dc:creator></cp:coreProperties>";
+      "<dc:title>臨時出卷</dc:title><dc:creator>Howard物理學習平台</dc:creator></cp:coreProperties>";
     var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>';

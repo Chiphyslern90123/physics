@@ -1,4 +1,4 @@
-/* 高中物理學習平台：管理後台（admin.html）
+/* Howard物理學習平台：管理後台（admin.html）
    用 GitHub 存取權杖，直接把 PDF 和 content.js 寫進倉庫；GitHub Pages 約 1 分鐘後更新。
    權杖只存在這台電腦的瀏覽器（localStorage），不會寫進網站或倉庫。 */
 (function (root) {
@@ -37,13 +37,13 @@
     return "{\n" + ks.map(function (k) { return ind + "  " + key(k) + ": " + (fmt ? fmt(o[k]) : js(o[k])); }).join(",\n") + "\n" + ind + "}";
   }
 
-  var KNOWN = ["name", "intro", "repo", "basicChapters", "chapters", "electives", "keyPoints", "announcements",
+  var KNOWN = ["name", "intro", "features", "repo", "basicChapters", "chapters", "electives", "keyPoints", "announcements",
     "featuredVideos", "items", "books", "teachers", "contact", "questionsFile"];
 
   function renderContent(S) {
     var out = [];
     out.push("/* =====================================================================");
-    out.push("   高中物理學習平台：網站內容清單");
+    out.push("   " + (S.name || "Howard物理學習平台") + "：網站內容清單");
     out.push("   ---------------------------------------------------------------------");
     out.push("   網站上的所有文字、分類和資料都在這一個檔案裡。");
     out.push("   可以用管理後台（admin.html）改，也可以用「右鍵 → 開啟檔案 → 記事本」改。");
@@ -54,6 +54,10 @@
     out.push("window.SITE = {");
     out.push("  name: " + js(S.name) + ",");
     out.push("  intro: " + js(S.intro) + ",");
+    if (S.features) {
+      out.push("  // 功能開關：quiz（臨時出題）true＝上架、false＝下架");
+      out.push("  features: " + js(S.features) + ",");
+    }
     out.push("");
     out.push("  // GitHub 倉庫（回報按鈕會開到這裡的回報表單；後台也寫到這裡）");
     out.push("  repo: " + js(S.repo) + ",");
