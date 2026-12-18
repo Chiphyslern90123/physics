@@ -88,6 +88,9 @@ if (fs.existsSync(filesDir)) {
   })(filesDir);
 }
 
+// 點閱次數設定
+if (SITE.analytics && SITE.analytics.ga4 && !/^G-[A-Z0-9]+$/.test(SITE.analytics.ga4)) err(`content.js 的 analytics.ga4 要是 G- 開頭的評估 ID（目前是 "${SITE.analytics.ga4}"）`);
+
 // 題目檔
 const qf = SITE.questionsFile || "data/questions.json";
 if (fs.existsSync(path.join(root, qf))) {

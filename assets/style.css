@@ -137,6 +137,7 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
 .contact dd { margin: 0; }
 
 .site-footer { border-top: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: .9rem; }
+.item .meta .views { color: var(--muted); }
 .site-footer .wrap { display: flex; justify-content: space-between; gap: 12px; padding-top: 16px; padding-bottom: 16px; flex-wrap: wrap; }
 
 @media (max-width: 600px) {

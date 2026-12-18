@@ -13,6 +13,9 @@ window.SITE = {
   // 功能開關：quiz（臨時出題）true＝上架、false＝下架
   features: { quiz: false },
 
+  // 點閱次數：Google Analytics 評估 ID（G-…）；空字串＝不記錄。數字由 GitHub 排程每 6 小時更新到 data/views.json
+  analytics: { ga4: "" },
+
   // GitHub 倉庫（回報按鈕會開到這裡的回報表單；後台也寫到這裡）
   repo: "Chiphyslern90123/physics",
 

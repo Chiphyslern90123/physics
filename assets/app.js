@@ -63,7 +63,7 @@
     if (it.youtube) acts += '<a class="btn" href="https://www.youtube.com/watch?v=' + enc(it.youtube) + '" target="_blank" rel="noopener">看影片</a>';
     if (repoOk()) acts += '<a class="btn quiet" href="' + esc(reportUrl(it.title, it.file)) + '" target="_blank" rel="noopener">回報</a>';
     return '<div class="item"><div><strong>' + esc(it.title) + "</strong>" + badges +
-      '<div class="meta">' + esc(meta) + (it.ext ? "・延伸：" + esc(it.ext) : "") + "</div></div>" +
+      '<div class="meta">' + esc(meta) + (it.ext ? "・延伸：" + esc(it.ext) : "") + '<span class="views" data-views="' + esc(it.id) + '"></span></div></div>' +
       '<div class="actions">' + acts + "</div></div>";
   }
   function itemList(list, emptyText) {
@@ -414,6 +414,7 @@
       location.hash = "#/" + cur.parts.join("/") + "?" + Object.keys(cur.q).filter(function (k) { return cur.q[k]; }).map(function (k) { return enc(k) + "=" + enc(cur.q[k]); }).join("&");
     });
     document.title = (p.length ? (document.querySelector("#app h1") || {}).textContent + "｜" : "") + (S.name || "Howard物理學習平台");
+    if (window.SiteViews) window.SiteViews.fill(app);   // 點閱次數（stats.js）
     window.scrollTo(0, 0);
   }
 

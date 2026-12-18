@@ -1,0 +1,41 @@
+# 每 6 小時從 Google Analytics 抓點閱次數，更新 data/views.json（網站顯示「點閱 N 次」用）
+# 需要在 GitHub 倉庫 Settings → Secrets and variables → Actions 設定 GA_PROPERTY_ID、GA_SA_KEY；沒設定就自動略過。
+name: 更新點閱次數
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: views
+  cancel-in-progress: false
+
+jobs:
+  views:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 從 Google Analytics 抓點閱次數
+        env:
+          GA_PROPERTY_ID: ${{ secrets.GA_PROPERTY_ID }}
+          GA_SA_KEY: ${{ secrets.GA_SA_KEY }}
+        run: node tools/fetch_views.js
+      - name: 有變化就存檔並更新網站
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain data/views.json)" ]; then echo "沒有變化"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/views.json
+          git commit -m "更新點閱次數"
+          git pull --rebase -q
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || true

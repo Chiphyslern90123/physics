@@ -37,7 +37,7 @@
     return "{\n" + ks.map(function (k) { return ind + "  " + key(k) + ": " + (fmt ? fmt(o[k]) : js(o[k])); }).join(",\n") + "\n" + ind + "}";
   }
 
-  var KNOWN = ["name", "intro", "features", "repo", "basicChapters", "chapters", "electives", "keyPoints", "announcements",
+  var KNOWN = ["name", "intro", "features", "analytics", "repo", "basicChapters", "chapters", "electives", "keyPoints", "announcements",
     "featuredVideos", "items", "books", "teachers", "contact", "questionsFile"];
 
   function renderContent(S) {
@@ -58,6 +58,9 @@
       out.push("  // 功能開關：quiz（臨時出題）true＝上架、false＝下架");
       out.push("  features: " + js(S.features) + ",");
     }
+    out.push("");
+    out.push("  // 點閱次數：Google Analytics 評估 ID（G-…）；空字串＝不記錄。數字由 GitHub 排程每 6 小時更新到 data/views.json");
+    out.push("  analytics: " + js(S.analytics || { ga4: "" }) + ",");
     out.push("");
     out.push("  // GitHub 倉庫（回報按鈕會開到這裡的回報表單；後台也寫到這裡）");
     out.push("  repo: " + js(S.repo) + ",");
