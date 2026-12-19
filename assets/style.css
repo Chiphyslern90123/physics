@@ -94,6 +94,7 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
 /* quiz */
 .quiz-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; }
 .quiz-form label { font-size: .9rem; color: var(--muted); display: grid; gap: 4px; }
+.quiz-form label[hidden] { display: none; }
 .quiz-form select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 .q { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-top: 14px; }
 .q .stem { margin: 0 0 10px; }
@@ -150,3 +151,8 @@ a.card:hover { border-color: var(--accent); text-decoration: none; }
   .search input { width: 100%; max-width: none; }
   .search { width: 100%; }
 }
+/* 題目裡的表格（大考題常見） */
+.q table.q-table { border-collapse: collapse; margin: 6px 0; font-size: 0.95em; }
+.q table.q-table th, .q table.q-table td { border: 1px solid var(--line, #ccc); padding: 3px 10px; text-align: center; }
+.q table.q-table th { background: var(--bg); font-weight: 600; }
+.q .q-body { overflow-x: auto; }

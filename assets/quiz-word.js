@@ -4,7 +4,7 @@
 (function () {
   "use strict";
 
-  var FW = { A: "Ａ", B: "Ｂ", C: "Ｃ", D: "Ｄ", E: "Ｅ" };
+  var FW = { A: "Ａ", B: "Ｂ", C: "Ｃ", D: "Ｄ", E: "Ｅ", F: "Ｆ", G: "Ｇ", H: "Ｈ", I: "Ｉ", J: "Ｊ" };
   var PAPER = {   // 單位 twip（1 cm = 567）；邊界照段考整理檔：上下 900、左右 720
     A4: { w: 11906, h: 16838, mv: 900, mh: 720 },
     B4: { w: 14570, h: 20636, mv: 900, mh: 720 }
@@ -144,6 +144,13 @@
         var b = { runs: "", imgs: [] };
         b.runs = inlineRuns(c, {}, b.imgs);
         blocks.push(b);
+      } else if (c.nodeType === 1 && c.localName === "table") {
+        // 表格：每格各自轉成文字（含公式）
+        if (loose.runs || loose.imgs.length) { blocks.push(loose); loose = { runs: "", imgs: [] }; }
+        var rows = Array.prototype.map.call(c.querySelectorAll("tr"), function (tr) {
+          return Array.prototype.map.call(tr.children, function (td) { return { runs: inlineRuns(td, td.localName === "th" ? { b: true } : {}, []), th: td.localName === "th" }; });
+        });
+        blocks.push({ runs: "", imgs: [], table: rows });
       } else if (c.nodeType === 1 && c.localName === "img") {
         loose.imgs.push(c.getAttribute("src"));
       } else {
@@ -262,6 +269,11 @@
           var po = { keepNext: true, keepLines: true };
           if (i === 0 && opt.num) po.num = true; else if (opt.indent) po.indent = opt.indent;
           if (opt.prefix && i === 0) runs = opt.prefix + runs;
+          if (b.table) {
+            if (i === 0) self.body.push(para(runs, po));   // 表格前面要有題號那一段
+            self.body.push(tableXml(b.table, opt.indent || IND));
+            return;
+          }
           self.body.push(para(runs, po));
           return self.loadAll(b.imgs).then(function (inner) { inner.forEach(function (im) { self.inlinePara(im, opt.innerMax || SOL_MAX); }); });
         });
@@ -273,6 +285,24 @@
       });
     });
   };
+
+  // 題目裡的表格：細框線、置於選項縮排處、欄寬平均
+  function tableXml(rows, indent) {
+    var cols = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
+    var b = '<w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/>';
+    var x = '<w:tbl><w:tblPr><w:tblInd w:w="' + indent + '" w:type="dxa"/><w:tblBorders>' + b + '</w:tblBorders><w:tblLayout w:type="autofit"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>';
+    for (var i = 0; i < cols; i++) x += '<w:gridCol w:w="1800"/>';
+    x += "</w:tblGrid>";
+    rows.forEach(function (r) {
+      x += "<w:tr>";
+      for (var k = 0; k < cols; k++) {
+        var c = r[k] || { runs: "" };
+        x += '<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>' + para(c.runs, { center: true }) + "</w:tc>";
+      }
+      x += "</w:tr>";
+    });
+    return x + "</w:tbl>" + para("");
+  }
 
   /* ---------------- 組卷 ---------------- */
   var IND = 360;   // 選項縮排，和自動題號的懸掛縮排一樣（0.63 cm）
@@ -298,7 +328,7 @@
 
   // 選項：短的排在同一行（中間空兩個全形空白），太長的一個一行
   function optionLines(opts, availHalf) {
-    var L = "ＡＢＣＤＥ";
+    var L = "ＡＢＣＤＥＦＧＨＩＪ";
     var cells = opts.map(function (o, k) { return { runs: wr("(" + L[k] + ")") + htmlBlocks(o).map(function (b) { return b.runs; }).join(""), len: plainLen(o) + 4 }; });
     var lines = [], cur = [], used = 0;
     cells.forEach(function (c) {
@@ -349,14 +379,14 @@
               return B.loadAll(q.optionImages.map(function (u) { return u || null; }).filter(Boolean)).then(function () {
                 var runs = q.optionImages.map(function (u, k) {
                   var txt = (q.options && q.options[k]) ? htmlBlocks(q.options[k]).map(function (b) { return b.runs; }).join("") : "";
-                  return (k ? wr("　") : "") + wr("(" + FW["ABCDE"[k]] + ")") + (u ? B.inlineRun(B.mediaBySrc[u], OPT_MAX) : "") + txt;
+                  return (k ? wr("　") : "") + wr("(" + FW["ABCDEFGHIJ"[k]] + ")") + (u ? B.inlineRun(B.mediaBySrc[u], OPT_MAX) : "") + txt;
                 }).join("");
                 B.body.push(para(runs, { indent: IND, alignTop: true }));
                 B.body.push(para(""));
               });
             }
             var opts = q.options && q.options.length ? q.options : null;
-            var lines = opts ? optionLines(opts, availHalf - Math.ceil((floatTw || 0) / 115)) : [wr("（選項見上圖）")];
+            var lines = opts ? optionLines(opts, availHalf - Math.ceil((floatTw || 0) / 115)) : [wr(/<table/.test(q.stem || "") ? "（選項見上表）" : "（選項見上圖）")];
             if (q.unit) lines[lines.length - 1] += wr("　　(") + htmlBlocks(q.unit).map(function (b) { return b.runs; }).join("") + wr(")");
             lines.forEach(function (runs, k) { B.body.push(para(runs, { indent: IND, keepNext: k < lines.length - 1 })); });
             B.body.push(para(""));   // 題間空行
@@ -368,7 +398,7 @@
     return chain.then(function () {
       if (o.answers === "none") return;
       B.body.push(para(wr(o.answers === "full" ? "答案與解析" : "答案", { b: true, sz: 28 }), { pageBreak: true, center: true, after: 160 }));
-      var letters = function (q) { return [].concat(q.answer || []).map(function (a) { return "(" + (FW[a] || a) + ")"; }).join(""); };
+      var letters = function (q) { return (q.answerAlts || [[].concat(q.answer || []).join("")]).map(function (g) { return g.split("").map(function (a) { return "(" + (FW[a] || a) + ")"; }).join(""); }).join("或"); };
       if (o.answers === "brief") {
         var row = "", stops = [], colW = Math.floor(B.textW / 5);
         for (var s = 1; s < 5; s++) stops.push(s * colW);

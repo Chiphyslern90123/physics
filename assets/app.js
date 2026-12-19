@@ -237,9 +237,11 @@
   function pageQuiz(q) {
     var ch = q.ch || "";
     var html = crumbs([["學習資源", "#/resources"], ["臨時出題"]]) + "<h1>臨時出題</h1>" +
-      '<p class="lead">從各校段考題庫（整份卷子都已校對過的題目）隨機抽題，可以依學校、學年度、章節篩選。線上作答後按「對答案」看詳解，也可以下載成 Word 考卷。</p>' +
+      '<p class="lead">從大考歷屆試題（學測、分科、指考、日大）和各校段考題庫隨機抽題，可以依考試、學校、學年度、章節篩選。線上作答後按「對答案」看詳解，也可以下載成 Word 考卷。</p>' +
+      '<p class="hint">大考題答案依大考中心公告；解析是老師整理的，如果發現有錯，請在那一題按「回報」。</p>' +
       '<form class="quiz-form" id="quiz-form">' +
-      '<label>學校<select name="school" id="quiz-school"><option value="">全部學校</option></select></label>' +
+      '<label>考試<select name="exam" id="quiz-exam"><option value="">全部</option><option value="大考">大考（全部）</option><option>學測</option><option>分科</option><option>指考</option><option>日大</option><option>段考</option></select></label>' +
+      '<label id="quiz-school-l">學校<select name="school" id="quiz-school"><option value="">全部學校</option></select></label>' +
       '<label>學年度<select name="year" id="quiz-year"><option value="">全部學年度</option></select></label>' +
       chapterSelect(ch, "quiz-ch").replace('id="quiz-ch"', 'id="quiz-ch" name="ch"') +
       '<label>難度<select name="level"><option value="">不限</option><option value="1">基礎</option><option value="2">中等</option><option value="3">進階</option></select></label>' +
@@ -260,7 +262,13 @@
         uniq("year").sort(function (a, b) { return b - a; }).forEach(function (k) {
           yr.insertAdjacentHTML("beforeend", '<option value="' + esc(k) + '"' + (q.year === k ? " selected" : "") + ">" + esc(k) + " 學年度</option>");
         });
+        var ex = document.getElementById("quiz-exam");
+        if (q.exam) ex.value = q.exam;
         var count = function () {
+          // 學校只對段考有意義：選了大考就把學校選單藏起來
+          var dk = ex.value && ex.value !== "段考";
+          document.getElementById("quiz-school-l").hidden = !!dk;
+          if (dk) sc.value = "";
           var c = document.getElementById("quiz-count");
           if (c) c.textContent = "符合條件的題目：" + quizPool(all, new FormData(f)).length + " 題";
         };
@@ -273,7 +281,8 @@
   function quizPool(all, fd) {
     var school = fd.get("school"), year = fd.get("year"), ch = fd.get("ch"), lv = fd.get("level"), exam = fd.get("exam");
     return all.filter(function (x) {
-      return (!exam || x.exam === exam) && (!school || x.school === school) && (!year || String(x.year) === year) &&
+      var ex = x.exam || "段考";
+      return (!exam || ex === exam || (exam === "大考" && ex !== "段考")) && (!school || x.school === school) && (!year || String(x.year) === year) &&
         (!ch || (x.chapters || [x.chapter]).indexOf(ch) >= 0) && (!lv || String(x.level) === lv);
     });
   }
@@ -302,7 +311,7 @@
         seen[g].push(x);
       });
       picked = [].concat.apply([], order);
-      var letters = "ABCDE";
+      var letters = "ABCDEFGHIJ";
       function qImgs(x) { return x.images || (x.image ? [x.image] : []); }
       // 附圖照插圖規範：一般圖靠右浮動（≤ 7.6 × 3.6 cm）、扁長圖（寬高比 ≥ 2）置中（≤ 11 × 4.5 cm）
       function isWideImg(x, u) { var d = (x.dims || {})[u]; return !!(d && d[0] / d[1] >= 2); }
@@ -327,7 +336,7 @@
           imgs(x, qImgs(x), false) +
           '<div class="stem"><strong class="qno">' + (i + 1) + ".</strong> " + (multi ? '<span class="badge">多選</span> ' : "") +
           (x.stem || "") + "</div>" + imgs(x, qImgs(x), true) +
-          (opts || oimg.length ? "" : '<p class="hint">選項在上圖中</p>') +
+          (opts || oimg.length ? "" : '<p class="hint">' + (/<table/.test(x.stem || "") ? "選項在上表中" : "選項在上圖中") + "</p>") +
           '<div class="opts' + (opts ? "" : " row") + (oimg.length ? " img-opts" : "") + '">' + choices + "</div>" +
           (x.unit ? '<p class="hint">單位：' + x.unit + "</p>" : "") +
           '<div class="result"></div></div>';
@@ -351,12 +360,13 @@
           var box = out.querySelector('.q[data-i="' + i + '"]');
           var chosen = Array.prototype.map.call(box.querySelectorAll("input:checked"), function (el) { return el.value; }).sort().join("");
           var ans = [].concat(x.answer || []).sort().join("");
-          var ok = chosen === ans;
+          var ok = x.answerAlts ? x.answerAlts.some(function (a) { return a.split("").sort().join("") === chosen; }) : chosen === ans;
           if (ok) right++;
           box.className = "q " + (ok ? "right" : "wrong");
-          box.querySelector(".result").innerHTML = (ok ? "答對了" : "正確答案：" + [].concat(x.answer || []).map(function (a) { return "(" + a + ")"; }).join("")) +
+          box.querySelector(".result").innerHTML = (ok ? "答對了" : "正確答案：" + (x.answerAlts || [[].concat(x.answer || []).join("")]).map(function (g) { return g.split("").map(function (a) { return "(" + a + ")"; }).join(""); }).join("或")) +
             (x.solution ? '<div class="solution">' + x.solution + "</div>" : "") +
-            (x.source ? '<div class="meta">出處：' + esc(x.source) + "</div>" : "");
+            '<div class="meta">' + (x.source ? "出處：" + esc(x.source) : "") +
+            (repoOk() ? '　<a href="' + esc(reportUrl("臨時出題 " + x.id)) + '" target="_blank" rel="noopener">這題有問題？回報</a>' : "") + "</div>";
         });
         document.getElementById("quiz-score").textContent = "答對 " + right + " / " + picked.length + " 題";
         typeset(out);
